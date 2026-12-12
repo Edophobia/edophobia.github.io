@@ -7,6 +7,23 @@
     <link rel="shortcut icon" href="TemplateData/favicon.ico">
     <link rel="stylesheet" href="TemplateData/style.css">
     <style>html,body{width:100%;height:100%;overflow:hidden;background:#000;touch-action:none} #unity-canvas{position:fixed;inset:0;margin:auto;width:min(100vw,177.7778vh);height:min(100vh,56.25vw);display:block;background:#000}</style>
+    <style>
+      #touch{position:fixed;inset:0;pointer-events:none;z-index:10;display:none;user-select:none;-webkit-user-select:none}
+      body.touch #touch{display:block}
+      #touch .pad{position:absolute;left:max(14px,env(safe-area-inset-left));bottom:14px;width:min(40vh,170px);height:min(40vh,170px);border-radius:50%;
+        background:rgba(255,255,255,.10);border:2px solid rgba(255,255,255,.35);pointer-events:auto;touch-action:none}
+      #touch .pad i{position:absolute;color:rgba(255,255,255,.75);font:bold 22px sans-serif;font-style:normal}
+      #touch .pad .u{left:50%;top:6%;transform:translateX(-50%)} #touch .pad .d{left:50%;bottom:6%;transform:translateX(-50%)}
+      #touch .pad .l{left:7%;top:50%;transform:translateY(-50%)} #touch .pad .r{right:7%;top:50%;transform:translateY(-50%)}
+      #touch .knob{position:absolute;left:50%;top:50%;width:38%;height:38%;margin:-19% 0 0 -19%;border-radius:50%;background:rgba(255,255,255,.30)}
+      #touch .btn{position:absolute;border-radius:50%;pointer-events:auto;touch-action:none;display:flex;align-items:center;justify-content:center;
+        color:#fff;font:800 18px sans-serif;letter-spacing:.05em;border:2px solid rgba(255,255,255,.45)}
+      #touch .jump{right:max(18px,env(safe-area-inset-right));bottom:22px;width:min(30vh,124px);height:min(30vh,124px);background:rgba(60,120,255,.45)}
+      #touch .pause{right:max(14px,env(safe-area-inset-right));top:10px;width:46px;height:46px;font-size:16px;background:rgba(0,0,0,.35)}
+      #touch .btn.on{filter:brightness(1.6);transform:scale(.94)}
+      #rotate{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;text-align:center;background:#05070f;color:#cfe0ff;font:700 22px sans-serif;padding:24px}
+      @media (orientation:portrait){ body.touch #rotate{display:flex} }
+    </style>
   </head>
   <body>
     <div id="unity-container" class="unity-desktop">
@@ -145,6 +162,50 @@
 
       document.body.appendChild(script);
 
+    </script>
+    <div id="touch">
+      <div class="pad" id="pad"><i class="u">&#9650;</i><i class="d">&#9660;</i><i class="l">&#9664;</i><i class="r">&#9654;</i><div class="knob" id="knob"></div></div>
+      <div class="btn jump" id="bjump">JUMP</div>
+      <div class="btn pause" id="bpause">&#10074;&#10074;</div>
+    </div>
+    <div id="rotate">Turn your phone sideways to play &#8635;</div>
+    <script>
+      // On-screen controls for phones: they press the same keys a keyboard would.
+      (function(){
+        var touch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+        if (!touch) return;
+        document.body.classList.add('touch');
+        var KEYS = { left:['ArrowLeft',37], right:['ArrowRight',39], up:['ArrowUp',38], down:['ArrowDown',40], jump:[' ',32,'Space'], pause:['Enter',13] };
+        var held = {};
+        function send(name, down){
+          if (!!held[name] === down) return; held[name] = down;
+          var k = KEYS[name];
+          var ev = new KeyboardEvent(down ? 'keydown' : 'keyup', { key:k[0], code:k[2]||k[0], keyCode:k[1], which:k[1], bubbles:true, cancelable:true });
+          window.dispatchEvent(ev);
+        }
+        function button(el, name){
+          function on(e){ e.preventDefault(); el.setPointerCapture && el.setPointerCapture(e.pointerId); el.classList.add('on'); send(name, true); }
+          function off(e){ e.preventDefault(); el.classList.remove('on'); send(name, false); }
+          el.addEventListener('pointerdown', on);
+          el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); el.addEventListener('lostpointercapture', off);
+        }
+        button(document.getElementById('bjump'), 'jump');
+        button(document.getElementById('bpause'), 'pause');
+        var pad = document.getElementById('pad'), knob = document.getElementById('knob'), padId = null;
+        function padMove(e){
+          var r = pad.getBoundingClientRect(), cx = r.left + r.width/2, cy = r.top + r.height/2;
+          var dx = (e.clientX - cx) / (r.width/2), dy = (e.clientY - cy) / (r.height/2);
+          var m = Math.hypot(dx, dy); if (m > 1) { dx /= m; dy /= m; }
+          knob.style.transform = 'translate(' + (dx * r.width * 0.32) + 'px,' + (dy * r.height * 0.32) + 'px)';
+          send('left', dx < -0.35); send('right', dx > 0.35);
+          send('up', dy < -0.6); send('down', dy > 0.6);
+        }
+        function padEnd(e){ padId = null; knob.style.transform = ''; ['left','right','up','down'].forEach(function(n){ send(n, false); }); }
+        pad.addEventListener('pointerdown', function(e){ e.preventDefault(); padId = e.pointerId; pad.setPointerCapture && pad.setPointerCapture(e.pointerId); padMove(e); });
+        pad.addEventListener('pointermove', function(e){ if (e.pointerId === padId) { e.preventDefault(); padMove(e); } });
+        pad.addEventListener('pointerup', padEnd); pad.addEventListener('pointercancel', padEnd); pad.addEventListener('lostpointercapture', padEnd);
+        document.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+      })();
     </script>
   </body>
 </html>
